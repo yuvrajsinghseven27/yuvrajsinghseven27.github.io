@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Resume Analyzer</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: system-ui, -apple-system, sans-serif; background: #f5f5f3; color: #1a1a18; min-height: 100vh; }
+    .app { max-width: 860px; margin: 0 auto; padding: 2rem 1rem; }
+    .header { margin-bottom: 1.5rem; }
+    .header h1 { font-size: 22px; font-weight: 500; }
+    .header p { font-size: 14px; color: #6b6b68; margin-top: 4px; }
+    .tabs { display: flex; gap: 4px; border-bottom: 0.5px solid #d3d1c7; margin-bottom: 1.5rem; }
+    .tab { padding: 8px 16px; font-size: 14px; cursor: pointer; border: none; background: none; color: #6b6b68; border-bottom: 2px solid transparent; margin-bottom: -1px; transition: color 0.15s; }
+    .tab.active { color: #1a1a18; border-bottom-color: #1a1a18; font-weight: 500; }
+    .tab:hover:not(.active) { color: #1a1a18; }
+    .panel { display: none; }
+    .panel.active { display: block; }
+    .card { background: #fff; border: 0.5px solid #d3d1c7; border-radius: 12px; padding: 1rem 1.25rem; margin-bottom: 12px; }
+    .company-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+    .company-card { background: #fff; border: 0.5px solid #d3d1c7; border-radius: 12px; padding: 1rem; cursor: pointer; transition: border-color 0.15s; }
+    .company-card:hover { border-color: #b4b2a9; }
+    .company-card.selected { border: 2px solid #378ADD; }
+    .company-name { font-size: 15px; font-weight: 500; margin-bottom: 6px; }
+    .badge { display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 8px; background: #e6f1fb; color: #0c447c; margin: 2px 2px 2px 0; }
+    .badge-green { background: #eaf3de; color: #27500a; }
+    .badge-amber { background: #faeeda; color: #633806; }
+    .role-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+    .role-card { background: #fff; border: 0.5px solid #d3d1c7; border-radius: 12px; padding: 1rem; cursor: pointer; transition: border-color 0.15s; }
+    .role-card:hover { border-color: #b4b2a9; }
+    .role-card.selected { border: 2px solid #378ADD; }
+    .role-name { font-size: 14px; font-weight: 500; margin-bottom: 8px; }
+    .kw-tag { display: inline-block; font-size: 11px; padding: 3px 8px; border-radius: 8px; background: #f1efe8; color: #5f5e5a; border: 0.5px solid #d3d1c7; margin: 2px; }
+    textarea { width: 100%; min-height: 160px; padding: 10px 12px; font-size: 14px; font-family: system-ui, sans-serif; border: 0.5px solid #b4b2a9; border-radius: 8px; background: #fff; color: #1a1a18; resize: vertical; line-height: 1.6; }
+    textarea:focus { outline: none; border-color: #888780; }
+    .analyze-btn { margin-top: 12px; padding: 9px 20px; font-size: 14px; font-weight: 500; background: #1a1a18; color: #fff; border: none; border-radius: 8px; cursor: pointer; transition: opacity 0.15s; }
+    .analyze-btn:hover { opacity: 0.85; }
+    .analyze-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    .score-bar-bg { background: #f1efe8; border-radius: 99px; height: 10px; overflow: hidden; margin: 8px 0; }
+    .score-bar-fill { height: 100%; border-radius: 99px; transition: width 0.6s ease; }
+    .results-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 16px; }
+    .results-section { background: #f5f5f3; border-radius: 8px; padding: 12px; }
+    .results-section h3 { font-size: 12px; font-weight: 500; color: #888780; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.04em; }
+    .loading { display: flex; align-items: center; gap: 8px; color: #6b6b68; font-size: 14px; padding: 16px 0; }
+    .dot { width: 6px; height: 6px; border-radius: 50%; background: #888780; animation: pulse 1.2s infinite; }
+    .dot:nth-child(2) { animation-delay: 0.2s; }
+    .dot:nth-child(3) { animation-delay: 0.4s; }
+    @keyframes pulse { 0%,100%{opacity:0.3} 50%{opacity:1} }
+    .ai-feedback { background: #fff; border: 0.5px solid #d3d1c7; border-left: 3px solid #378ADD; border-radius: 0 8px 8px 0; padding: 12px 14px; margin-top: 12px; font-size: 14px; line-height: 1.7; color: #1a1a18; }
+    .metric-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 16px; }
+    .metric { background: #f5f5f3; border-radius: 8px; padding: 12px; }
+    .metric-label { font-size: 12px; color: #6b6b68; margin-bottom: 4px; }
+    .metric-value { font-size: 22px; font-weight: 500; }
+    select { padding: 7px 10px; font-size: 13px; border: 0.5px solid #b4b2a9; border-radius: 8px; background: #fff; color: #1a1a18; margin-bottom: 12px; cursor: pointer; }
+    .secondary-btn { padding: 7px 14px; font-size: 13px; border: 0.5px solid #b4b2a9; border-radius: 8px; background: none; color: #1a1a18; cursor: pointer; margin-top: 12px; transition: background 0.15s; }
+    .secondary-btn:hover { background: #f1efe8; }
+ 
+    @media (prefers-color-scheme: dark) {
+      body { background: #1a1a18; color: #f1efe8; }
+      .card, .company-card, .role-card { background: #2c2c2a; border-color: #444441; }
+      .company-card:hover, .role-card:hover { border-color: #5f5e5a; }
+      .header p, .tab { color: #888780; }
+      .tab.active { color: #f1efe8; border-bottom-color: #f1efe8; }
+      .tabs { border-color: #444441; }
+      textarea { background: #2c2c2a; border-color: #5f5e5a; color: #f1efe8; }
+      textarea:focus { border-color: #888780; }
+      .analyze-btn { background: #f1efe8; color: #1a1a18; }
+      .score-bar-bg { background: #444441; }
+      .results-section { background: #2c2c2a; }
+      .results-section h3 { color: #888780; }
+      .ai-feedback { background: #2c2c2a; border-color: #444441; border-left-color: #378ADD; color: #f1efe8; }
+      .metric { background: #2c2c2a; }
+      .metric-label { color: #888780; }
+      .kw-tag { background: #444441; color: #b4b2a9; border-color: #5f5e5a; }
+      .badge { background: #0c447c; color: #b5d4f4; }
+      .badge-green { background: #27500a; color: #c0dd97; }
+      .badge-amber { background: #633806; color: #fac775; }
+      select { background: #2c2c2a; border-color: #5f5e5a; color: #f1efe8; }
+      .secondary-btn { border-color: #5f5e5a; color: #f1efe8; }
+      .secondary-btn:hover { background: #444441; }
+      .loading { color: #888780; }
+    }
+  </style>
+</head>
+<body>
+ 
+<div class="app">
+  <div class="header">
+    <h1>AI Resume Analyzer</h1>
+    <p>Analyze your resume, explore job roles, and discover company openings</p>
+  </div>
+ 
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('analyze')">Analyze Resume</button>
+    <button class="tab" onclick="switchTab('roles')">Job Roles</button>
+    <button class="tab" onclick="switchTab('companies')">Companies</button>
+  </div>
+ 
+  <div id="tab-analyze" class="panel active">
+    <div class="card" style="margin-bottom:12px;">
+      <p style="font-size:13px;color:#6b6b68;margin-bottom:8px;">Target job role (optional)</p>
+      <select id="target-role">
+        <option value="">— Any role —</option>
+        <option value="Software Engineer">Software Engineer</option>
+        <option value="Data Scientist">Data Scientist</option>
+        <option value="Web Developer">Web Developer</option>
+        <option value="Cyber Security">Cyber Security</option>
+        <option value="AI Engineer">AI Engineer</option>
+      </select>
+      <p style="font-size:13px;color:#6b6b68;margin-bottom:8px;">Paste your resume text</p>
+      <textarea id="resume-input" placeholder="Paste your resume content here..."></textarea>
+      <button class="analyze-btn" onclick="analyzeResume()" id="analyze-btn">Analyze with AI</button>
+    </div>
+    <div id="results-area"></div>
+  </div>
+ 
+  <div id="tab-roles" class="panel">
+    <p style="font-size:14px;color:#6b6b68;margin-bottom:12px;">Select a role to see required keywords</p>
+    <div class="role-grid" id="role-grid"></div>
+    <div id="role-detail" style="margin-top:16px;"></div>
+  </div>
+ 
+  <div id="tab-companies" class="panel">
+    <p style="font-size:14px;color:#6b6b68;margin-bottom:12px;">Browse open positions at top companies</p>
+    <div class="company-grid" id="company-grid"></div>
+    <div id="company-detail" style="margin-top:16px;"></div>
+  </div>
+</div>
+ 
+<script>
+const ANTHROPIC_API_KEY = 'YOUR_API_KEY_HERE';
+ 
+const companies = {
+  A:{name:'Google',vacancies:['Software Engineer','Data Analyst']},
+  B:{name:'Microsoft',vacancies:['Cloud Engineer','Backend Developer']},
+  C:{name:'Amazon',vacancies:['DevOps Engineer','Support Engineer']},
+  D:{name:'Infosys',vacancies:['System Engineer']},
+  E:{name:'TCS',vacancies:['Frontend Developer']}
+};
+const jobs = {
+  A:{role:'Software Engineer',keywords:['Python','C++','Algorithms','Data Structures','System Design']},
+  B:{role:'Data Scientist',keywords:['Python','Machine Learning','Statistics','SQL','Data Visualization']},
+  C:{role:'Web Developer',keywords:['HTML','CSS','JavaScript','React','Node.js']},
+  D:{role:'Cyber Security',keywords:['Networking','Linux','Encryption','Penetration Testing','Firewalls']},
+  E:{role:'AI Engineer',keywords:['Python','Deep Learning','NLP','TensorFlow','Computer Vision']}
+};
+const allKeywords = ['python','java','c++','machine learning','deep learning','data structures','html','css','javascript','react','sql','node.js','linux','networking','statistics','nlp','tensorflow','algorithms'];
+ 
+function switchTab(tab) {
+  document.querySelectorAll('.tab').forEach((t,i) => t.classList.toggle('active', ['analyze','roles','companies'][i]===tab));
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.getElementById('tab-'+tab).classList.add('active');
+}
+ 
+function renderCompanies() {
+  document.getElementById('company-grid').innerHTML = Object.entries(companies).map(([k,v])=>`
+    <div class="company-card" onclick="showCompany('${k}',this)">
+      <div class="company-name">${v.name}</div>
+      ${v.vacancies.map(j=>`<span class="badge">${j}</span>`).join('')}
+    </div>`).join('');
+}
+function showCompany(k, el) {
+  document.querySelectorAll('.company-card').forEach(c=>c.classList.remove('selected'));
+  el.classList.add('selected');
+  const c = companies[k];
+  document.getElementById('company-detail').innerHTML = `
+    <div class="card">
+      <div style="font-size:16px;font-weight:500;margin-bottom:8px;">${c.name}</div>
+      <p style="font-size:13px;color:#6b6b68;margin-bottom:8px;">Open positions</p>
+      ${c.vacancies.map(j=>`<div style="padding:6px 0;border-bottom:0.5px solid #d3d1c7;font-size:14px;">${j}</div>`).join('')}
+    </div>`;
+}
+ 
+function renderRoles() {
+  document.getElementById('role-grid').innerHTML = Object.entries(jobs).map(([k,v])=>`
+    <div class="role-card" onclick="showRole('${k}',this)">
+      <div class="role-name">${v.role}</div>
+      ${v.keywords.map(kw=>`<span class="kw-tag">${kw}</span>`).join('')}
+    </div>`).join('');
+}
+function showRole(k, el) {
+  document.querySelectorAll('.role-card').forEach(c=>c.classList.remove('selected'));
+  el.classList.add('selected');
+  const j = jobs[k];
+  document.getElementById('role-detail').innerHTML = `
+    <div class="card">
+      <div style="font-size:15px;font-weight:500;margin-bottom:10px;">${j.role} — key skills</div>
+      <div>${j.keywords.map(kw=>`<span class="kw-tag" style="font-size:13px;padding:4px 10px;">${kw}</span>`).join('')}</div>
+    </div>`;
+}
+ 
+async function analyzeResume() {
+  const text = document.getElementById('resume-input').value.trim();
+  const targetRole = document.getElementById('target-role').value;
+  if (!text) { alert('Please paste your resume text first.'); return; }
+  const btn = document.getElementById('analyze-btn');
+  btn.disabled = true;
+  btn.textContent = 'Analyzing...';
+ 
+  const lower = text.toLowerCase();
+  const matched = allKeywords.filter(k => lower.includes(k));
+  const missing = allKeywords.filter(k => !lower.includes(k));
+  const score = Math.round((matched.length / allKeywords.length) * 10);
+  const pct = Math.round((matched.length / allKeywords.length) * 100);
+  const barColor = score >= 7 ? '#639922' : score >= 4 ? '#BA7517' : '#E24B4A';
+ 
+  const resultsArea = document.getElementById('results-area');
+  resultsArea.innerHTML = `
+    <div class="card">
+      <div class="metric-row">
+        <div class="metric"><div class="metric-label">Score</div><div class="metric-value">${score}/10</div></div>
+        <div class="metric"><div class="metric-label">Keywords found</div><div class="metric-value">${matched.length}</div></div>
+        <div class="metric"><div class="metric-label">Missing</div><div class="metric-value">${missing.length}</div></div>
+      </div>
+      <div class="score-bar-bg"><div class="score-bar-fill" style="width:${pct}%;background:${barColor};"></div></div>
+      <div class="results-grid">
+        <div class="results-section">
+          <h3>Found (${matched.length})</h3>
+          ${matched.map(k=>`<span class="badge badge-green">${k}</span>`).join(' ')}
+          ${matched.length===0?'<span style="font-size:13px;color:#888780;">None detected</span>':''}
+        </div>
+        <div class="results-section">
+          <h3>Suggested (${missing.length})</h3>
+          ${missing.map(k=>`<span class="badge badge-amber">${k}</span>`).join(' ')}
+        </div>
+      </div>
+      <div class="loading" id="ai-loading"><div class="dot"></div><div class="dot"></div><div class="dot"></div><span>Getting AI feedback…</span></div>
+      <div id="ai-feedback"></div>
+    </div>`;
+ 
+  try {
+    const roleCtx = targetRole ? `The candidate is targeting a ${targetRole} role. ` : '';
+    const prompt = `${roleCtx}A resume was analyzed. Score: ${score}/10. Keywords found: ${matched.join(', ') || 'none'}. Keywords missing: ${missing.join(', ')}. Resume excerpt: "${text.slice(0, 400)}". Give 3 concise, specific suggestions to improve this resume for technical roles. Be direct and practical. No bullet numbers, just short paragraphs.`;
+ 
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-api-key': ANTHROPIC_API_KEY,
+        'anthropic-version': '2023-06-01'
+      },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 1000,
+        messages: [{ role: 'user', content: prompt }]
+      })
+    });
+    const data = await res.json();
+    const feedback = data.content?.map(b => b.text || '').join('') || 'Could not generate feedback.';
+    document.getElementById('ai-loading').style.display = 'none';
+    document.getElementById('ai-feedback').innerHTML = `<div class="ai-feedback">${feedback.replace(/\n/g,'<br>')}</div>`;
+  } catch(e) {
+    document.getElementById('ai-loading').style.display = 'none';
+    document.getElementById('ai-feedback').innerHTML = `<div class="ai-feedback" style="border-left-color:#E24B4A;color:#888780;">AI feedback unavailable. Check your API key and network. Review the keyword analysis above.</div>`;
+  }
+ 
+  btn.disabled = false;
+  btn.textContent = 'Analyze with AI';
+}
+ 
+renderCompanies();
+renderRoles();
+</script>
+</body>
+</html>
+ 
